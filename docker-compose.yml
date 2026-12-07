@@ -31,20 +31,6 @@ services:
       timeout: 10s
       retries: 10
 
-  schema-registry:
-    image: confluentinc/cp-schema-registry:7.6.0
-    hostname: schema-registry
-    container_name: exchange-schema-registry
-    depends_on:
-      kafka:
-        condition: service_healthy
-    ports:
-      - "8081:8081"
-    environment:
-      SCHEMA_REGISTRY_HOST_NAME: schema-registry
-      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: "kafka:29092"
-      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
-
   postgres:
     image: postgres:16-alpine
     container_name: exchange-postgres

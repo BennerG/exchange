@@ -31,7 +31,6 @@ The producer accepts orders over REST, validates them, and publishes an `OrderSu
 | Language            | Go                                                                                   |
 | Messaging           | Kafka, KRaft mode, no Zookeeper                                                      |
 | Serialization       | Protobuf, via buf                                                                    |
-| Schema management   | Confluent Schema Registry                                                            |
 | Kafka client        | Sarama (pure Go, no CGO)                                                             |
 | Database            | PostgreSQL                                                                           |
 | Postgres client     | pgx v5                                                                               |
@@ -47,7 +46,7 @@ The producer accepts orders over REST, validates them, and publishes an `OrderSu
 git clone https://github.com/BennerG/exchange.git
 cd exchange
 
-# 2. Spin up containers [Kafka cluster, Confluent schema registry, Postgres, Prometheus, Grafana]
+# 2. Spin up containers [Kafka cluster, Postgres, Prometheus, Grafana]
 docker-compose up -d
 
 # 3. Run migration
@@ -128,7 +127,7 @@ exchange/
 ├── proto/trading/events/   # protobuf schema
 ├── migrations/             # PostgreSQL schema
 ├── grafana/provisioning/   # Grafana datasource and dashboard, provisioned as code
-├── docker-compose.yml      # Kafka (KRaft), Schema Registry, PostgreSQL, Prometheus, Grafana
+├── docker-compose.yml      # Kafka (KRaft), PostgreSQL, Prometheus, Grafana
 └── scripts/prometheus.yml
 ```
 
@@ -200,7 +199,7 @@ The fix has two parts. UUID validation was added at the REST boundary, so malfor
 
 ### One shared dead letter queue with a JSON envelope
 
-Both consumers route unrecoverable messages to one shared `dlq` topic. The originating topic, partition, and offset are carried in the envelope, so nothing is lost by consolidating. The envelope itself is plain JSON: a dead letter entry is an operational artifact meant for a human to inspect while debugging, so it doesn't need schema registry involvement.
+Both consumers route unrecoverable messages to one shared `dlq` topic. The originating topic, partition, and offset are carried in the envelope, so nothing is lost by consolidating. The envelope itself is plain JSON: a dead letter entry is an operational artifact meant for a human to inspect while debugging.
 
 Two distinct failure classes route here. A message that fails to unmarshal at all is dead-lettered immediately, since corrupted bytes fail identically on every retry. A settlement failure wrapping `store.ErrPermanent`, currently certain Postgres data and constraint errors, routes here too, since those are also guaranteed to fail on every retry. Genuinely transient failures, a database or broker briefly unreachable, are left uncommitted for ordinary Kafka redelivery instead. The classification logic lives in exactly one place, `postgres.go`, the only file that actually knows what a given Postgres error code means; the consumer group handlers only ever check `errors.Is(err, store.ErrPermanent)`, with zero database-specific knowledge of their own.
 
